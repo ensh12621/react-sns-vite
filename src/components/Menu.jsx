@@ -1,6 +1,7 @@
 import { Drawer, List, ListItem, ListItemButton, ListItemText, Typography, ListItemIcon } from '@mui/material';
 import { Home, Add, AccountCircle } from '@mui/icons-material';
 import { Link, useLocation } from 'react-router';
+import MapIcon from '@mui/icons-material/Map';
 
 function Menu() {
   const location = useLocation();
@@ -33,6 +34,12 @@ function Menu() {
           <ListItemButton component={Link} to="/register" selected={location.pathname === '/register'} aria-label="등록">
             <ListItemIcon sx={{ minWidth: { xs: 0, sm: 56 } }}><Add /></ListItemIcon>
             <ListItemText primary="등록" sx={{ display: { xs: 'none', sm: 'block' } }} />
+          </ListItemButton>
+        </ListItem>
+        <ListItem disablePadding>
+          <ListItemButton component={Link} to="/find" selected={location.pathname === '/find'} aria-label="주변찾기">
+            <ListItemIcon sx={{ minWidth: { xs: 0, sm: 56 } }}><MapIcon /></ListItemIcon>
+            <ListItemText primary="주변찾기" sx={{ display: { xs: 'none', sm: 'block' } }} />
           </ListItemButton>
         </ListItem>
         <ListItem disablePadding>
