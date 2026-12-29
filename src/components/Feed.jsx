@@ -7,19 +7,19 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import { jwtDecode } from 'jwt-decode';
 import { useNavigate } from 'react-router';
-
-// const mockComments = [
-//   { id: 'user1', text: '멋진 사진이에요!' },
-//   { id: 'user2', text: '이 장소에 가보고 싶네요!' },
-//   { id: 'user3', text: '아름다운 풍경이네요!' },
-// ];
+import Favorite from '@mui/icons-material/Favorite';
+import FavoriteBorder from '@mui/icons-material/FavoriteBorder';
 
 function Feed() {
   const [selectedFeed, setSelectedFeed] = useState(null);
   const [feedList, setFeedList] = useState([]);
   const [commentList, setCommentList] = useState([]);
   const [comment, setComment] = useState("");
+  const [favorite, setFavorite] = useState(false);
 
+  const [likedCountFeed, setLikedCountFeed] = useState(0);
+
+  const [feedLiked, setFeedLiked] = useState(false);
 
   const navigate = useNavigate();
 
@@ -28,7 +28,7 @@ function Feed() {
   const token = localStorage.getItem("token"); // 로컬 스토리지에서 토큰 꺼내기
   const dToken = jwtDecode(token); // 디코딩
 
-  if(!token){
+  if (!token) {
     alert("로그인 후 이용해주세요");
     navigate("/");
   }
@@ -37,9 +37,30 @@ function Feed() {
     setSelectedFeed(null);
   }
 
+  function changeCommentLike(e, commentId, kind) {
+    setFavorite(!favorite);
+    fetch(`${import.meta.env.VITE_SERVER_URL}/feed/comment/like`, {
+      method: "post",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        commentId,
+        kind,
+        userId: dToken.userId
+      })
+    })
+      .then(res => res.json())
+      .then(data => {
+        getCommentList(selectedFeed.ID);
+        console.log(data);
+      });
+
+  }
+
   useEffect(() => {
 
-    fetch(`${import.meta.env.VITE_SERVER_URL}/feed/${dToken.userId}`)
+    fetch(`${import.meta.env.VITE_SERVER_URL}/feed/${dToken}`)
       .then(res => res.json())
       .then(json => {
         console.log(json);
@@ -57,17 +78,17 @@ function Feed() {
     console.log('data => ' + params);
 
     fetch(`${import.meta.env.VITE_SERVER_URL}/feed/comment`, {
-      method:"post",
+      method: "post",
       headers: {
-        "Content-Type" : "application/json"
+        "Content-Type": "application/json"
       },
-      body:JSON.stringify(params)
+      body: JSON.stringify(params)
     })
       .then(res => res.json())
       .then(json => {
         console.log(json);
         alert(json.message);
-        if(json.success){
+        if (json.success) {
           setComment("");
           getCommentList(selectedFeed.ID);
         }
@@ -77,14 +98,131 @@ function Feed() {
   };
 
   const getCommentList = (feedId) => {
-    fetch(`${import.meta.env.VITE_SERVER_URL}/feed/comment/${feedId}`)
-        .then(res => res.json())
-        .then(json => {
-          console.log(json.commentList);
-          setCommentList(json.commentList);
-        })
+    fetch(`${import.meta.env.VITE_SERVER_URL}/feed/comment?feedId=${feedId}&userId=${dToken.userId}`)
+      .then(res => res.json())
+      .then(json => {
+        console.log("json.commentList()...");
+        console.log(json.commentList);
+        setCommentList(json.commentList);
+      })
   };
-  
+
+  const changeFeedLike = async (selectedFeed, kind) => {
+
+    if (!selectedFeed) {
+      return;
+    }
+
+    const params = {
+      feedId: selectedFeed.ID,
+      userId: dToken.userId,
+      kind: kind
+    };
+
+    console.log("좋아요 요청:", params);
+
+    try {
+
+      const res = await fetch(`${serverUrl}/feed/like`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(params)
+      });
+
+      const data = await res.json();
+
+      console.log("좋아요 처리 결과:", data);
+
+      if (res.ok && data.success) {
+
+        // DB에서 좋아요 여부 다시 조회
+        await checkFavoriteFeed(selectedFeed);
+        loadFavoriteCount(selectedFeed);
+      } else {
+
+        alert(data.message || "좋아요 처리 실패");
+
+      }
+
+    } catch (error) {
+
+      console.error("좋아요 처리 오류:", error);
+
+    }
+
+
+  };
+
+  const checkFavoriteFeed = async (selectedFeed) => {
+
+    if (!selectedFeed) {
+      setFeedLiked(false);
+      return;
+    }
+
+    try {
+
+      const res = await fetch(
+        `${serverUrl}/feed/retrieve-like`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            feedId: selectedFeed.ID,
+            userId: dToken.userId
+          })
+        }
+      );
+
+      const data = await res.json();
+
+      console.log("피드 좋아요 여부:", data.liked);
+
+      if (res.ok && data.success) {
+
+        setFeedLiked(data.liked === true);
+
+      } else {
+
+        setFeedLiked(false);
+
+      }
+
+    } catch (error) {
+
+      console.error("좋아요 조회 오류:", error);
+      setFeedLiked(false);
+
+    }
+  };
+
+  const loadFavoriteCount = (selectedFeed) => {
+    if (!selectedFeed) {
+      return;
+    }
+
+    fetch(`${import.meta.env.VITE_SERVER_URL}/feed/load-fav-count-feed/${selectedFeed.ID}`)
+      .then(res => res.json())
+      .then(data => {
+        console.log(data);
+        setLikedCountFeed(data.cnt);
+      });
+  };
+
+  useEffect(() => {
+
+    setFeedLiked(false);
+    if (selectedFeed) {
+      checkFavoriteFeed(selectedFeed);
+      loadFavoriteCount(selectedFeed);
+    }
+
+  }, [selectedFeed]);
+
 
   return (
     <Container maxWidth="xl" disableGutters>
@@ -157,6 +295,9 @@ function Feed() {
                 <Typography variant="body2" color="text.secondary" noWrap sx={{ mt: 0.5 }}>
                   {feed.CONTENT}
                 </Typography>
+                <Typography variant="body2" color="blue" noWrap sx={{ mt: 0.5 }}>
+                  {feed.USERID}
+                </Typography>
               </CardContent>
             </CardActionArea>
           </Card>
@@ -171,14 +312,59 @@ function Feed() {
         slotProps={{ paper: { sx: { borderRadius: 3 } } }}
       >
         <DialogTitle sx={{ pr: 6, fontWeight: 700 }}>
+
           {selectedFeed?.TITLE}
+
+          <IconButton
+            size="small"
+            
+            aria-label="피드 좋아요"
+            aria-pressed={feedLiked}
+            onClick={() => {
+              changeFeedLike(
+                selectedFeed,
+                feedLiked ? "D" : "I"
+              );
+            }}
+            sx={{ ml: 1 }}
+          >
+
+            {feedLiked ? (
+
+              <Favorite
+                sx={{
+                  fontSize: 22,
+                  color: "red"
+                }}
+              />
+
+            ) : (
+
+              <FavoriteBorder
+                sx={{
+                  fontSize: 22,
+                  color: "red"
+                }}
+              />
+
+            )}
+
+            ({likedCountFeed})
+
+          </IconButton>
+
           <IconButton
             onClick={handleClose}
             aria-label="닫기"
-            sx={{ position: 'absolute', right: 8, top: 8 }}
+            sx={{
+              position: "absolute",
+              right: 8,
+              top: 8
+            }}
           >
             <CloseIcon />
           </IconButton>
+
         </DialogTitle>
 
         <DialogContent dividers>
@@ -212,7 +398,14 @@ function Feed() {
                     <ListItemAvatar>
                       <Avatar>{comment.USERID.charAt(0).toUpperCase()}</Avatar>
                     </ListItemAvatar>
-                    <ListItemText primary={comment.CONTENT} secondary={comment.USERID } />
+                    <ListItemText primary={comment.CONTENT} secondary={
+                      <>
+                        {comment.USERID} | {comment.SELECTED == "1" ?
+                          <Favorite sx={{ fontSize: 15, color: "red", cursor: "pointer" }} onClick={(e) => changeCommentLike(e, comment.COMMENTID, "D")} /> :
+                          <FavoriteBorder sx={{ fontSize: 15, color: 'red', cursor: "pointer" }} onClick={(e) => changeCommentLike(e, comment.COMMENTID, "I")} />}
+                        ({comment.LIKECNT})
+                      </>
+                    } />
                   </ListItem>
                 ))}
               </List>
@@ -230,7 +423,7 @@ function Feed() {
         </DialogActions>
       </Dialog>
     </Container>
-  );  
+  );
 }
 
 export default Feed;
