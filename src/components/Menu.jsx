@@ -1,10 +1,19 @@
 import { Drawer, List, ListItem, ListItemButton, ListItemText, Typography, ListItemIcon } from '@mui/material';
 import { Home, Add, AccountCircle } from '@mui/icons-material';
-import { Link, useLocation } from 'react-router';
+import LogoutIcon from '@mui/icons-material/Logout';
+import { Link, useLocation, useNavigate } from 'react-router';
 import MapIcon from '@mui/icons-material/Map';
 
 function Menu() {
   const location = useLocation();
+  const navigate = useNavigate();
+
+  const token = localStorage.getItem("token"); // 로컬 스토리지에서 토큰 꺼내기
+
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    navigate("/")
+  };
 
   return (
     <Drawer
@@ -48,6 +57,18 @@ function Menu() {
             <ListItemText primary="마이페이지" sx={{ display: { xs: 'none', sm: 'block' } }} />
           </ListItemButton>
         </ListItem>
+
+        {(token !== undefined && token !== null) && (
+          <ListItem disablePadding>
+            <ListItemButton component={Link} aria-label="로그아웃">
+              <ListItemIcon sx={{ minWidth: { xs: 0, sm: 56 } }}><LogoutIcon /></ListItemIcon>
+              <ListItemText primary="로그아웃" sx={{ display: { xs: 'none', sm: 'block' } }} onClick={handleLogout}/>
+            </ListItemButton>
+          </ListItem>
+
+        )}
+
+
       </List>
     </Drawer>
   );

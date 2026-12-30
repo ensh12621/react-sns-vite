@@ -6,7 +6,7 @@ import Feed from './components/Feed';
 import Register from './components/Register';
 import MyPage from './components/MyPage';
 import Menu from './components/Menu';
-import Find from './components/Find';
+//import Find from './components/Find';
 import FeedAdd from './components/FeedAdd';
 import KakaoMap from './components/KakaoMap';
 
