@@ -16,7 +16,9 @@ import { Chip } from "@mui/material";
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import BookmarkIcon from '@mui/icons-material/Bookmark';
 import BookmarkBorderIcon from '@mui/icons-material/BookmarkBorder';
-
+import PersonAddAlt1Icon from '@mui/icons-material/PersonAddAlt1';
+import PersonRemoveIcon from '@mui/icons-material/PersonRemove';
+import { Tabs, Tab } from '@mui/material';
 
 function Feed() {
   const [selectedFeed, setSelectedFeed] = useState(null);
@@ -36,6 +38,12 @@ function Feed() {
 
   const [bookmarkList, setBookmarkList] = useState([]);
   const [bookmarkLoading, setBookmarkLoading] = useState(false);
+
+  const [followingList, setFollowingList] = useState([]);
+  // 팔로우 처리 중인지 확인
+  const [followLoading, setFollowLoading] = useState(false);
+  // 전체 피드 또는 팔로잉 피드
+  const [feedType, setFeedType] = useState("all");
 
   const serverUrl = import.meta.env.VITE_SERVER_URL;
 
@@ -113,6 +121,130 @@ function Feed() {
 
 
   };
+
+  const getFollowingList = async () => {
+
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      return;
+    }
+
+    try {
+
+      const res = await fetch(
+        `${import.meta.env.VITE_SERVER_URL}/follow/following`,
+        {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
+
+      const data = await res.json();
+
+      if (res.ok && data.success) {
+
+        setFollowingList(
+          data.followingList.map(item => item.FOLLOWING_ID)
+        );
+
+      }
+
+    } catch (error) {
+
+      console.error("팔로잉 목록 조회 오류:", error);
+
+    }
+
+  };
+
+  const changeFollow = async (targetUserId) => {
+
+    if (followLoading) {
+      return;
+    }
+
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      alert("로그인 후 이용해주세요.");
+      return;
+    }
+
+    // 이미 팔로우한 사용자인지 확인
+    const isFollowing = followingList.includes(targetUserId);
+
+    setFollowLoading(true);
+
+    try {
+
+      let res;
+
+      if (isFollowing) {
+
+        // 팔로우 취소
+        res = await fetch(
+          `${import.meta.env.VITE_SERVER_URL}/follow/${encodeURIComponent(targetUserId)}`,
+          {
+            method: "DELETE",
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        );
+
+      } else {
+
+        // 팔로우 등록
+        res = await fetch(
+          `${import.meta.env.VITE_SERVER_URL}/follow`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify({
+              targetUserId: targetUserId
+            })
+          }
+        );
+
+      }
+
+      const data = await res.json();
+
+      if (res.ok && data.success) {
+
+        // 변경된 팔로잉 목록 다시 조회
+        await getFollowingList();
+
+      } else {
+
+        alert(data.message || "팔로우 처리 실패");
+
+      }
+
+    } catch (error) {
+
+      console.error("팔로우 처리 오류:", error);
+      alert("오류가 발생했습니다.");
+
+    } finally {
+
+      setFollowLoading(false);
+
+    }
+
+  };
+
+  useEffect(() => {
+
+    getFollowingList();
+
+  }, []);
 
   const getCommentList = (feedId) => {
     fetch(`${import.meta.env.VITE_SERVER_URL}/feed/comment?feedId=${feedId}&userId=${dToken.userId}`)
@@ -412,17 +544,26 @@ function Feed() {
 
   const filteredFeedList = feedList.filter(feed => {
 
-    // 카테고리 조건
+    // 1. 카테고리 조건
     const categoryMatch =
       selectedCategory === 0 ||
       Number(feed.CATE_ID) === selectedCategory;
 
-    // 북마크 조건
+    // 2. 북마크 조건
     const bookmarkMatch =
       !isBookmarkPage ||
       bookmarkList.includes(Number(feed.ID));
 
-    return categoryMatch && bookmarkMatch;
+    // 3. 팔로잉 조건 (추가)
+    const followingMatch =
+      isBookmarkPage ||
+      feedType === "all" ||
+      followingList.includes(feed.USERID);
+
+    // 모든 조건을 만족하는 게시글만 반환
+    return categoryMatch &&
+      bookmarkMatch &&
+      followingMatch;
 
   });
 
@@ -433,6 +574,24 @@ function Feed() {
         <Typography variant="h4" component="h1" fontWeight={700}>
           {isBookmarkPage ? "저장한 맛집" : "피드"}
         </Typography>
+
+        {!isBookmarkPage && (
+          <Tabs
+            value={feedType}
+            onChange={(e, newValue) => {
+              setFeedType(newValue);
+            }}
+            sx={{
+              borderBottom: 1,
+              borderColor: "divider",
+              mb: 1
+            }}
+          >
+            <Tab label="전체 피드" value="all" />
+
+            <Tab label="팔로잉 피드" value="following" />
+          </Tabs>
+        )}
 
         {/* 카테고리 버튼 영역 */}
         <Box
@@ -495,7 +654,9 @@ function Feed() {
 
             {isBookmarkPage
               ? "해당 조건에 저장한 맛집이 없습니다."
-              : "해당 카테고리에 등록된 게시글이 없습니다."
+              : feedType === "following"
+                ? "해당 조건에 팔로잉 게시글이 없습니다."
+                : "해당 카테고리에 등록된 게시글이 없습니다."
             }
 
           </Typography>
@@ -517,6 +678,8 @@ function Feed() {
             key={feed.ID}
             variant="outlined"
             sx={{
+              display: "flex",
+              flexDirection: "column",
               position: "relative",
               borderRadius: 3,
               borderColor: 'divider',
@@ -563,7 +726,8 @@ function Feed() {
                 setSelectedFeed(feed)
               }}
               sx={{
-                height: '100%',
+                //height: '100%',
+                flex: 1,
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'stretch',
@@ -623,6 +787,41 @@ function Feed() {
                 )}
               </CardContent>
             </CardActionArea>
+
+            {feed.USERID !== dToken?.userId && (
+
+
+              <Box sx={{ px: 2, pb: 2 }}>
+
+                <Button
+                  fullWidth
+                  size="small"
+                  disabled={followLoading}
+
+                  variant={
+                    followingList.includes(feed.USERID)
+                      ? "outlined"
+                      : "contained"
+                  }
+
+                  startIcon={
+                    followingList.includes(feed.USERID)
+                      ? <PersonRemoveIcon />
+                      : <PersonAddAlt1Icon />
+                  }
+
+                  onClick={() => changeFollow(feed.USERID)}
+                >
+
+                  {followingList.includes(feed.USERID)
+                    ? "팔로잉"
+                    : "팔로우"}
+
+                </Button>
+
+              </Box>
+
+            )}
           </Card>
         ))}
       </Box>
