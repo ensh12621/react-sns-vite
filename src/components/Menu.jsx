@@ -3,6 +3,7 @@ import { Home, Add, AccountCircle } from '@mui/icons-material';
 import LogoutIcon from '@mui/icons-material/Logout';
 import { Link, useLocation, useNavigate } from 'react-router';
 import MapIcon from '@mui/icons-material/Map';
+import BookmarkBorderIcon from '@mui/icons-material/BookmarkBorder';
 
 function Menu() {
   const location = useLocation();
@@ -28,8 +29,8 @@ function Menu() {
       }}
     >
       <Typography variant="h6" sx={{ p: 2, textAlign: { xs: 'center', sm: 'left' } }}>
-        <Typography component="span" variant="inherit" sx={{ display: { xs: 'inline', sm: 'none' }, fontSize: 14 }}>SNS</Typography>
-        <Typography component="span" variant="inherit" sx={{ display: { xs: 'none', sm: 'inline' } }}>SNS 메뉴</Typography>
+        <Typography component="span" variant="inherit" sx={{ display: { xs: 'inline', sm: 'none' }, fontSize: 14 }}></Typography>
+        <Typography component="span" variant="inherit" sx={{ display: { xs: 'none', sm: 'inline' } }}>Tablelog 테이블로그</Typography>
       </Typography>
 
       <List component="nav" aria-label="SNS 메뉴">
@@ -57,15 +58,28 @@ function Menu() {
             <ListItemText primary="마이페이지" sx={{ display: { xs: 'none', sm: 'block' } }} />
           </ListItemButton>
         </ListItem>
-
         {(token !== undefined && token !== null) && (
-          <ListItem disablePadding>
-            <ListItemButton component={Link} aria-label="로그아웃">
-              <ListItemIcon sx={{ minWidth: { xs: 0, sm: 56 } }}><LogoutIcon /></ListItemIcon>
-              <ListItemText primary="로그아웃" sx={{ display: { xs: 'none', sm: 'block' } }} onClick={handleLogout}/>
-            </ListItemButton>
-          </ListItem>
+          <>
+            
+            <ListItemButton
+              selected={location.pathname === "/bookmark"}
+              onClick={() => navigate("/bookmark")}
+            >
+              <ListItemIcon>
+                <BookmarkBorderIcon />
+              </ListItemIcon>
 
+              <ListItemText primary="저장한 맛집" />
+
+            </ListItemButton>
+
+            <ListItem disablePadding>
+              <ListItemButton component={Link} aria-label="로그아웃">
+                <ListItemIcon sx={{ minWidth: { xs: 0, sm: 56 } }}><LogoutIcon /></ListItemIcon>
+                <ListItemText primary="로그아웃" sx={{ display: { xs: 'none', sm: 'block' } }} onClick={handleLogout} />
+              </ListItemButton>
+            </ListItem>
+          </>
         )}
 
 

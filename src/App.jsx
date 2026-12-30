@@ -40,7 +40,7 @@ function App() {
           <Route path="/register" element={<Register />} />
           <Route path="/mypage" element={<MyPage />} />
           <Route path="/find" element={<KakaoMap />} />
-
+          <Route path="/bookmark" element={<Feed />} />
 
 
         </Routes>

@@ -6,6 +6,7 @@ import { PhotoCamera } from '@mui/icons-material';
 import { useEffect, useRef, useState } from 'react';
 import { jwtDecode } from 'jwt-decode';
 import { useNavigate } from 'react-router';
+import StarRating from "./StarRating";
 
 import {
   Map,
@@ -28,9 +29,10 @@ function Register() {
   const requestId = useRef(0);
   const [keyword, setKeyword] = useState("");
   const [center, setCenter] = useState({
-    lat:33.5563,
-    lng:126.79581
+    lat: 33.5563,
+    lng: 126.79581
   });
+  const [rating, setRating] = useState(0);
 
   useKakaoLoader();
 
@@ -59,31 +61,31 @@ function Register() {
   };
 
   const searchLocation = () => {
-    if(!keyword.trim()){
+    if (!keyword.trim()) {
       alert("검색할 주소를 입력해주세요");
       return;
     }
-    
+
     const id = ++requestId.current;
     const geocoder = new window.kakao.maps.services.Geocoder();
 
     geocoder.addressSearch(keyword.trim(), (result, status) => {
-      if(id !== requestId.current){
+      if (id !== requestId.current) {
         return;
       }
 
-      if(status === window.kakao.maps.services.Status.OK && result.length > 0){
+      if (status === window.kakao.maps.services.Status.OK && result.length > 0) {
         const lat = Number(result[0].y);
         const lng = Number(result[0].x);
-        
+
         setCenter({
-          lat:lat,
-          lng:lng
+          lat: lat,
+          lng: lng
         });
 
         setPosition({
-          lat:lat,
-          lng:lng
+          lat: lat,
+          lng: lng
         });
 
         setAddress(result[0].address?.address_name || "");
@@ -91,7 +93,7 @@ function Register() {
 
         console.log(`주소 검색 결과`, result);
 
-      }else{
+      } else {
         alert("주소를 찾을 수 없습니다.");
       }
     });
@@ -106,8 +108,13 @@ function Register() {
       return;
     }
 
-    if(!position){
+    if (!position) {
       alert("주소를 검색하거나 지도에서 위치를 선택해주세요");
+      return;
+    }
+
+    if (rating === 0) {
+      alert("별점을 선택해주세요.");
       return;
     }
 
@@ -128,6 +135,8 @@ function Register() {
 
     formData.append("addr", address);
     formData.append("roadAddr", roadAddress);
+
+    formData.append("rating", rating);
 
     if (attach) {
       for (let file of attach) {
@@ -177,6 +186,16 @@ function Register() {
         <TextField label="제목" fullWidth value={title} onChange={e => setTitle(e.target.value)} />
         <TextField label="내용" fullWidth multiline rows={4} value={content} onChange={e => setContent(e.target.value)} />
 
+        <Box sx={{ mb: 3 }}>
+          <Typography sx={{ mb: 1, fontWeight: 600 }}>
+            맛집 별점
+          </Typography>
+
+          <StarRating
+            rating={rating}
+            setRating={setRating}
+          />
+        </Box>
 
         <Stack direction="row" spacing={1}>
 
@@ -224,7 +243,7 @@ function Register() {
           {position && (
             <MapMarker position={position ?? { lat: 33.55635, lng: 126.795841 }} />
           )}
-          
+
         </Map>
 
         <TextField

@@ -28,6 +28,11 @@ import {
     CircularProgress
 } from '@mui/material';
 
+import MyLocationIcon from '@mui/icons-material/MyLocation';
+import SearchIcon from '@mui/icons-material/Search';
+
+import useGeolocation from '../hooks/useGeolocation';
+
 function KakaoMap() {
 
     const [loading, error] = useKakaoLoader({
@@ -47,6 +52,9 @@ function KakaoMap() {
     const [searchPosition, setSearchPosition] = useState(null);
     const [feedLoading, setFeedLoading] = useState(false);
 
+
+    const {location, error:locationError, loading:locationLoading, getCurrentPosition} = useGeolocation();
+
     const mapRef = useRef(null);
     const requestId = useRef(0);
 
@@ -56,6 +64,36 @@ function KakaoMap() {
         lng: 126.9780
     });
 
+
+    const handleMyLocation = async () => {
+        try{
+            const coords = await getCurrentPosition({
+                enableHighAccuracy: true,
+                timeout: 10 * 1000,
+                maximumAge: 0
+            });
+
+            const lat = coords.latitude;
+            const lng = coords.longitude;
+
+            setCenter({
+                lat:lat,
+                lng:lng
+            });
+
+            if(mapRef.current){
+                mapRef.current.setLevel(3);
+                mapRef.current.panTo(
+                    new window.kakao.maps.LatLng(lat,lng)
+                );
+            }
+
+            console.log(lat, lng);
+        }catch(err){
+            console.log(err);
+            alert("현재 위치 정보를 가져올 수 없습니다");
+        }
+    };
 
     const searchNearbyFeeds = async (lat, lng, searchRadius = radius) => {
 
@@ -231,6 +269,8 @@ function KakaoMap() {
         return `${value.toFixed(2)}km`;
     };
 
+
+
     if (error) {
         return <Typography>지도 로딩에 실패했습니다.</Typography>;
     }
@@ -278,8 +318,20 @@ function KakaoMap() {
 
                     <Button
                         variant="contained"
+                        color="success"
+                        startIcon={<MyLocationIcon />}
+                        onClick={handleMyLocation}
+                        disabled={locationLoading}
+                        sx={{ minWidth: 120 }}
+                    >
+                        {locationLoading ? "조회 중.." : "내 위치"}
+                    </Button>
+
+                    <Button
+                        variant="contained"
+                        startIcon={<SearchIcon />}
                         onClick={searchPlace}
-                        sx={{ minWidth: 90 }}
+                        sx={{ minWidth: 100 }}
                     >
                         검색
                     </Button>

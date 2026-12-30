@@ -6,9 +6,17 @@ import {
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import { jwtDecode } from 'jwt-decode';
-import { useNavigate } from 'react-router';
+import { useNavigate, useLocation } from 'react-router';
 import Favorite from '@mui/icons-material/Favorite';
 import FavoriteBorder from '@mui/icons-material/FavoriteBorder';
+import PlaceIcon from '@mui/icons-material/Place';
+import { Place } from '@mui/icons-material';
+import StarRating from "./StarRating";
+import { Chip } from "@mui/material";
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import BookmarkIcon from '@mui/icons-material/Bookmark';
+import BookmarkBorderIcon from '@mui/icons-material/BookmarkBorder';
+
 
 function Feed() {
   const [selectedFeed, setSelectedFeed] = useState(null);
@@ -23,7 +31,16 @@ function Feed() {
 
   const navigate = useNavigate();
 
+  const [categoryList, setCategoryList] = useState([]);
+  const [selectedCategory, setSelectedCategory] = useState(0);
+
+  const [bookmarkList, setBookmarkList] = useState([]);
+  const [bookmarkLoading, setBookmarkLoading] = useState(false);
+
   const serverUrl = import.meta.env.VITE_SERVER_URL;
+
+  const location = useLocation();
+  const isBookmarkPage = location.pathname === "/bookmark";
 
   const token = localStorage.getItem("token"); // 로컬 스토리지에서 토큰 꺼내기
   const dToken = jwtDecode(token); // 디코딩
@@ -53,7 +70,7 @@ function Feed() {
       .then(res => res.json())
       .then(data => {
         getCommentList(selectedFeed.ID);
-        console.log(data);
+        //console.log(data);
       });
 
   }
@@ -75,7 +92,7 @@ function Feed() {
       feedId: feedId
     };
 
-    console.log('data => ' + params);
+    //console.log('data => ' + params);
 
     fetch(`${import.meta.env.VITE_SERVER_URL}/feed/comment`, {
       method: "post",
@@ -86,7 +103,7 @@ function Feed() {
     })
       .then(res => res.json())
       .then(json => {
-        console.log(json);
+        //console.log(json);
         alert(json.message);
         if (json.success) {
           setComment("");
@@ -101,8 +118,8 @@ function Feed() {
     fetch(`${import.meta.env.VITE_SERVER_URL}/feed/comment?feedId=${feedId}&userId=${dToken.userId}`)
       .then(res => res.json())
       .then(json => {
-        console.log("json.commentList()...");
-        console.log(json.commentList);
+        //console.log("json.commentList()...");
+        //console.log(json.commentList);
         setCommentList(json.commentList);
       })
   };
@@ -119,7 +136,7 @@ function Feed() {
       kind: kind
     };
 
-    console.log("좋아요 요청:", params);
+    //console.log("좋아요 요청:", params);
 
     try {
 
@@ -133,7 +150,7 @@ function Feed() {
 
       const data = await res.json();
 
-      console.log("좋아요 처리 결과:", data);
+      //console.log("좋아요 처리 결과:", data);
 
       if (res.ok && data.success) {
 
@@ -180,7 +197,7 @@ function Feed() {
 
       const data = await res.json();
 
-      console.log("피드 좋아요 여부:", data.liked);
+      //console.log("피드 좋아요 여부:", data.liked);
 
       if (res.ok && data.success) {
 
@@ -208,7 +225,7 @@ function Feed() {
     fetch(`${import.meta.env.VITE_SERVER_URL}/feed/load-fav-count-feed/${selectedFeed.ID}`)
       .then(res => res.json())
       .then(data => {
-        console.log(data);
+        //console.log(data);
         setLikedCountFeed(data.cnt);
       });
   };
@@ -224,16 +241,269 @@ function Feed() {
   }, [selectedFeed]);
 
 
+  const deleteFeed = async (feedId) => {
+
+    if (!window.confirm("게시글을 삭제하시겠습니까?")) {
+      return;
+    }
+
+    try {
+
+      const res = await fetch(
+        `${serverUrl}/feed/${feedId}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
+
+      const data = await res.json();
+
+      if (res.ok && data.success) {
+
+        alert("게시글이 삭제되었습니다.");
+
+        // 삭제한 게시글을 피드 목록에서 제거
+        setFeedList(prev =>
+          prev.filter(feed => feed.ID !== feedId)
+        );
+
+        // 상세보기 모달 닫기
+        setSelectedFeed(null);
+
+      } else {
+        alert(data.message || "게시글 삭제 실패");
+      }
+
+    } catch (error) {
+
+      console.error("게시글 삭제 오류:", error);
+      alert("서버 오류가 발생했습니다.");
+
+    }
+  };
+
+  const getBookmarkList = async () => {
+
+    try {
+
+      const res = await fetch(
+        `${serverUrl}/feed/bookmark`,
+        {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
+
+      const data = await res.json();
+
+      if (res.ok && data.success) {
+
+        const ids = data.bookmarkList.map(item =>
+          Number(item.FEEDID)
+        );
+
+        setBookmarkList(ids);
+
+      }
+
+    } catch (error) {
+      console.error("북마크 조회 오류:", error);
+    }
+  };
+
+
+  const changeBookmark = async (feedId) => {
+
+    if (bookmarkLoading) {
+      return;
+    }
+
+    feedId = Number(feedId);
+
+    const isBookmarked = bookmarkList.includes(feedId);
+
+    setBookmarkLoading(true);
+
+    try {
+
+      let res;
+
+      // 이미 북마크한 게시글이면 삭제
+      if (isBookmarked) {
+
+        res = await fetch(
+          `${serverUrl}/feed/bookmark/${feedId}`,
+          {
+            method: "DELETE",
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        );
+
+      } else {
+
+        // 북마크하지 않은 게시글이면 등록
+        res = await fetch(
+          `${serverUrl}/feed/bookmark`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify({
+              feedId: feedId
+            })
+          }
+        );
+
+      }
+
+      const data = await res.json();
+
+      if (res.ok && data.success) {
+
+        await getBookmarkList();
+
+      } else {
+
+        alert(data.message || "북마크 처리 실패");
+
+      }
+
+    } catch (error) {
+
+      console.error("북마크 처리 오류:", error);
+
+    } finally {
+
+      setBookmarkLoading(false);
+
+    }
+  };
+
+  useEffect(() => {
+
+    if (token) {
+      getBookmarkList();
+    }
+
+  }, [token]);
+
+
+  useEffect(() => {
+
+    fetch(`${import.meta.env.VITE_SERVER_URL}/feed/category`)
+      .then(res => res.json())
+      .then(data => {
+        setCategoryList(data.cateList);
+      })
+      .catch(error => {
+        console.error("카테고리 조회 오류:", error);
+      });
+
+  }, []);
+
+  const filteredFeedList = feedList.filter(feed => {
+
+    // 카테고리 조건
+    const categoryMatch =
+      selectedCategory === 0 ||
+      Number(feed.CATE_ID) === selectedCategory;
+
+    // 북마크 조건
+    const bookmarkMatch =
+      !isBookmarkPage ||
+      bookmarkList.includes(Number(feed.ID));
+
+    return categoryMatch && bookmarkMatch;
+
+  });
+
   return (
     <Container maxWidth="xl" disableGutters>
       <Stack spacing={0.5} sx={{ mb: 3 }}>
+
         <Typography variant="h4" component="h1" fontWeight={700}>
-          피드
+          {isBookmarkPage ? "저장한 맛집" : "피드"}
         </Typography>
+
+        {/* 카테고리 버튼 영역 */}
+        <Box
+          sx={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 1,
+            py: 2
+          }}
+        >
+
+          {/* 전체 카테고리 버튼 */}
+          <Chip
+            label="전체"
+            clickable
+            color={selectedCategory === 0 ? "primary" : "default"}
+            variant={selectedCategory === 0 ? "filled" : "outlined"}
+            onClick={() => setSelectedCategory(0)}
+          />
+
+          {/* DB에서 가져온 카테고리 버튼 */}
+          {categoryList.map(category => (
+
+            <Chip
+              key={category.CATE_ID}
+              label={category.CATE_LABEL}
+              clickable
+              color={
+                selectedCategory === Number(category.CATE_ID)
+                  ? "primary"
+                  : "default"
+              }
+              variant={
+                selectedCategory === Number(category.CATE_ID)
+                  ? "filled"
+                  : "outlined"
+              }
+              onClick={() => {
+                setSelectedCategory(Number(category.CATE_ID));
+              }}
+            />
+
+          ))}
+
+        </Box>
+
+        {/* 필터링된 게시글 개수 */}
         <Typography variant="body2" color="text.secondary">
-          게시물 {feedList.length}개
+          게시물 {filteredFeedList.length}개
         </Typography>
+
       </Stack>
+
+
+
+      {filteredFeedList.length === 0 && (
+        <Box sx={{ py: 8, textAlign: "center" }}>
+
+          <Typography color="text.secondary">
+
+            {isBookmarkPage
+              ? "해당 조건에 저장한 맛집이 없습니다."
+              : "해당 카테고리에 등록된 게시글이 없습니다."
+            }
+
+          </Typography>
+
+        </Box>
+      )}
+
+
 
       <Box
         sx={{
@@ -242,11 +512,12 @@ function Feed() {
           gap: { xs: 2, sm: 2.5 },
         }}
       >
-        {feedList.map((feed) => (
+        {filteredFeedList.map((feed) => (
           <Card
             key={feed.ID}
             variant="outlined"
             sx={{
+              position: "relative",
               borderRadius: 3,
               borderColor: 'divider',
               minWidth: 0,
@@ -257,6 +528,35 @@ function Feed() {
               },
             }}
           >
+
+            <IconButton
+              disabled={bookmarkLoading}
+              aria-label="북마크"
+              aria-pressed={bookmarkList.includes(Number(feed.ID))}
+              onClick={() => changeBookmark(feed.ID)}
+              sx={{
+                position: "absolute",
+                top: 10,
+                right: 10,
+                zIndex: 2,
+                bgcolor: "rgba(255, 255, 255, 0.9)",
+                boxShadow: 1,
+                "&:hover": {
+                  bgcolor: "#ffffff"
+                }
+              }}
+            >
+              {bookmarkList.includes(Number(feed.ID)) ? (
+
+                <BookmarkIcon sx={{ color: "#1976d2" }} />
+
+              ) : (
+
+                <BookmarkBorderIcon sx={{ color: "#555" }} />
+
+              )}
+            </IconButton>
+
             <CardActionArea
               onClick={() => {
                 getCommentList(feed.ID);
@@ -271,6 +571,7 @@ function Feed() {
               }}
             >
               <Box sx={{ overflow: 'hidden', bgcolor: 'grey.100' }}>
+
                 <CardMedia
                   component="img"
                   image={serverUrl + feed.IMGPATH}
@@ -289,6 +590,17 @@ function Feed() {
               </Box>
 
               <CardContent sx={{ p: 2, minWidth: 0 }}>
+
+                <Chip
+                  label={feed.CATE_LABEL || "미분류"}
+                  size="small"
+                  sx={{
+                    mb: 1,
+                    bgcolor: "#f0f0f0",
+                    fontWeight: 600
+                  }}
+                />
+
                 <Typography variant="subtitle1" fontWeight={700} noWrap>
                   {feed.TITLE}
                 </Typography>
@@ -298,6 +610,17 @@ function Feed() {
                 <Typography variant="body2" color="blue" noWrap sx={{ mt: 0.5 }}>
                   {feed.USERID}
                 </Typography>
+                {/* 별점 표시 추가 */}
+                {feed.RATING != null ? (
+                  <StarRating
+                    rating={Number(feed.RATING)}
+                    readOnly={true}
+                  />
+                ) : (
+                  <Typography variant="caption">
+                    별점 없음
+                  </Typography>
+                )}
               </CardContent>
             </CardActionArea>
           </Card>
@@ -313,11 +636,21 @@ function Feed() {
       >
         <DialogTitle sx={{ pr: 6, fontWeight: 700 }}>
 
+          <Chip
+            label={selectedFeed?.CATE_LABEL || "미분류"}
+            size="small"
+            sx={{
+              mr: 1,
+              fontWeight: 600,
+              bgcolor: "#f0f0f0"
+            }}
+          />
+
           {selectedFeed?.TITLE}
 
           <IconButton
             size="small"
-            
+
             aria-label="피드 좋아요"
             aria-pressed={feedLiked}
             onClick={() => {
@@ -385,7 +718,12 @@ function Feed() {
                   }}
                 />
               )}
-              <Typography variant="body1" sx={{ mt: 2 }}>
+              <Typography variant="body1" sx={{ mt: 2 }} component="div">
+                <PlaceIcon />
+                <span style={{ display: "inline-block", transform: "translateY(-5px)" }}>
+                  {selectedFeed?.ADDR}
+                </span>
+                <div style={{ marginBottom: "10px" }}></div>
                 {selectedFeed?.CONTENT}
               </Typography>
             </Box>
@@ -419,7 +757,24 @@ function Feed() {
         </DialogContent>
 
         <DialogActions>
-          <Button onClick={handleClose}>닫기</Button>
+
+          {selectedFeed?.USERID === dToken.userId && (
+            <Button
+              color="error"
+              variant="outlined"
+              startIcon={<DeleteOutlineIcon />}
+              onClick={() => deleteFeed(selectedFeed.ID)}
+            >
+              삭제하기
+            </Button>
+          )}
+
+          <Box sx={{ flexGrow: 1 }} />
+
+          <Button onClick={handleClose}>
+            닫기
+          </Button>
+
         </DialogActions>
       </Dialog>
     </Container>

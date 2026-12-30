@@ -1,0 +1,82 @@
+.star-rating {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 별 버튼의 기본 디자인 제거 */
+.star-rating .star {
+  background: transparent;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  appearance: none;
+  padding: 0;
+  margin: 0;
+
+  font-size: 36px;
+  line-height: 1;
+  color: #d1d5db;
+  cursor: pointer;
+
+  transition: transform 0.15s ease;
+}
+
+/* 선택된 별 */
+.star-rating .star.active {
+  color: #ffb400;
+}
+
+/* 마우스 효과 */
+.star-rating .star:hover {
+  transform: scale(1.15);
+}
+
+/* 키보드 포커스 표시 */
+.star-rating .star:focus-visible {
+  outline: 2px solid #ffb400;
+}
+
+/* 별점 숫자 */
+.star-rating .rating-score {
+  margin-left: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #555;
+}
+
+/* 피드 목록 전용 디자인 */
+.star-rating.readonly {
+  gap: 2px;
+}
+
+/* 피드 목록 별 크기 */
+.star-rating.readonly .star {
+  font-size: 20px;
+  cursor: default;
+}
+
+/* 읽기 전용 버튼 기본 스타일 제거 */
+.star-rating.readonly .star:disabled {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  opacity: 1;
+  color: #d1d5db;
+}
+
+/* 읽기 전용 선택된 별 색상 */
+.star-rating.readonly .star.active:disabled {
+  color: #ffb400;
+}
+
+/* 읽기 전용 마우스 효과 제거 */
+.star-rating.readonly .star:hover {
+  transform: none;
+}
+
+/* 피드 목록 별점 숫자 */
+.star-rating.readonly .rating-score {
+  font-size: 14px;
+  margin-left: 6px;
+}
