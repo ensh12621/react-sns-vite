@@ -19,6 +19,7 @@ import {
 } from '@mui/material';
 
 import CloseIcon from '@mui/icons-material/Close';
+import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
 
 import { useEffect, useState } from 'react';
 import { jwtDecode } from 'jwt-decode';
@@ -26,7 +27,7 @@ import { jwtDecode } from 'jwt-decode';
 function MyPage() {
 
   const [user, setUser] = useState({});
-
+  const [profileLoading, setProfileLoading] = useState(false);
   const [followOpen, setFollowOpen] = useState(false);
   const [followType, setFollowType] = useState("followers");
   const [followList, setFollowList] = useState([]);
@@ -54,29 +55,46 @@ function MyPage() {
 
   const getUserInfo = async () => {
 
-    if (!userId) {
-      return;
-    }
+  if (!userId) {
+    console.log("회원 아이디가 없습니다.");
+    return;
+  }
+
+  try {
+
+    console.log("조회할 회원 아이디:", userId);
 
     const res = await fetch(
       `${serverUrl}/user/${encodeURIComponent(userId)}`,
       {
+        method: "GET",
         headers: {
           Authorization: `Bearer ${token}`
         }
       }
     );
 
+    console.log("응답 상태:", res.status);
+
     const json = await res.json();
 
+    console.log("회원 정보 조회 결과:", json);
+
     if (!res.ok || !json.info) {
-      throw new Error("회원 정보 조회 실패");
+      throw new Error(json.message || "회원 정보 조회 실패");
     }
 
     setUser(json.info);
 
-  };
+    console.log("프로필 이미지 경로:", json.info.PROFILE_IMG);
 
+  } catch (error) {
+
+    console.error("회원 정보 조회 오류:", error);
+
+  }
+
+};
 
   // ========================================
   // 2. 팔로워 / 팔로잉 목록 조회
@@ -222,6 +240,102 @@ function MyPage() {
 
 
   // ========================================
+  // 프로필 이미지 등록 및 변경
+  // ========================================
+
+  const changeProfileImage = async (e) => {
+
+    // 1. 선택한 파일 가져오기
+    const file = e.target.files?.[0];
+
+    // 같은 파일을 다시 선택할 수 있도록 초기화
+    e.target.value = "";
+
+    if (!file || profileLoading) {
+      return;
+    }
+
+    // 2. 이미지 형식 검사
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp"
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+
+      alert("JPG, PNG, WEBP 이미지만 등록할 수 있습니다.");
+
+      return;
+
+    }
+
+    // 3. 파일 크기 검사
+    if (file.size > 5 * 1024 * 1024) {
+
+      alert("이미지는 5MB 이하만 등록할 수 있습니다.");
+
+      return;
+
+    }
+
+    // 4. FormData 생성
+    const formData = new FormData();
+
+    formData.append("profileImage", file);
+
+    setProfileLoading(true);
+
+    try {
+
+      // 5. 백엔드 API 호출
+      const res = await fetch(
+        `${serverUrl}/user/profile-image`,
+        {
+          method: "POST",
+
+          headers: {
+            Authorization: `Bearer ${token}`
+          },
+
+          body: formData
+        }
+      );
+
+      const json = await res.json();
+
+      if (!res.ok || !json.success) {
+
+        alert(json.message || "이미지 등록에 실패했습니다.");
+
+        return;
+
+      }
+
+      // 6. 화면의 프로필 이미지 변경
+      setUser(prev => ({
+        ...prev,
+        PROFILE_IMG: json.profileImg
+      }));
+
+      alert("프로필 이미지가 변경되었습니다.");
+
+    } catch (error) {
+
+      console.error("프로필 이미지 변경 오류:", error);
+
+      alert("이미지 변경 중 오류가 발생했습니다.");
+
+    } finally {
+
+      setProfileLoading(false);
+
+    }
+
+  };
+
+
+  // ========================================
   // 6. 페이지 접속 시 회원 정보 조회
   // ========================================
 
@@ -263,15 +377,76 @@ function MyPage() {
           sx={{ mb: 3 }}
         >
 
-          <Avatar
-            alt="프로필 이미지"
-            src="/images/breakfast.jpg"
-            sx={{
-              width: 100,
-              height: 100,
-              mb: 1
-            }}
-          />
+          <Box sx={{ position: "relative" }}>
+
+            {/* 프로필 이미지 */}
+            <Avatar
+              alt="프로필 이미지"
+
+              src={
+                user.PROFILE_IMG
+                  ? `${serverUrl}${user.PROFILE_IMG}`
+                  : undefined
+              }
+
+              sx={{
+                width: 100,
+                height: 100,
+                mb: 1
+              }}
+            />
+
+            {/* 프로필 이미지 변경 버튼 */}
+            <IconButton
+
+              component="label"
+
+              aria-label="프로필 이미지 변경"
+
+              disabled={profileLoading}
+
+              sx={{
+                position: "absolute",
+                right: 0,
+                bottom: 5,
+
+                bgcolor: "primary.main",
+                color: "white",
+
+                width: 34,
+                height: 34,
+
+                border: "2px solid white",
+
+                "&:hover": {
+                  bgcolor: "primary.dark"
+                }
+              }}
+
+            >
+
+              <PhotoCameraIcon sx={{ fontSize: 18 }} />
+
+              <input
+                type="file"
+                hidden
+                accept="image/jpeg,image/png,image/webp"
+                onChange={changeProfileImage}
+                disabled={profileLoading}
+              />
+
+            </IconButton>
+
+          </Box>
+
+          <Typography
+            variant="caption"
+            color="primary"
+          >
+            {profileLoading
+              ? "이미지 등록 중..."
+              : "프로필 사진 변경"}
+          </Typography>
 
           <Typography variant="h5">
             {user.NAME}
@@ -491,19 +666,19 @@ function MyPage() {
             !followError &&
             followList.length === 0 && (
 
-            <Typography
-              textAlign="center"
-              color="text.secondary"
-              sx={{ py: 4 }}
-            >
+              <Typography
+                textAlign="center"
+                color="text.secondary"
+                sx={{ py: 4 }}
+              >
 
-              {followType === "followers"
-                ? "아직 팔로워가 없습니다."
-                : "팔로잉한 사용자가 없습니다."}
+                {followType === "followers"
+                  ? "아직 팔로워가 없습니다."
+                  : "팔로잉한 사용자가 없습니다."}
 
-            </Typography>
+              </Typography>
 
-          )}
+            )}
 
 
           {/* 사용자 목록 출력 */}

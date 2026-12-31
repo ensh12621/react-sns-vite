@@ -9,6 +9,7 @@ import Menu from './components/Menu';
 //import Find from './components/Find';
 import FeedAdd from './components/FeedAdd';
 import KakaoMap from './components/KakaoMap';
+import Profile from './components/Profile';
 
 function App() {
   const location = useLocation();
@@ -41,6 +42,7 @@ function App() {
           <Route path="/mypage" element={<MyPage />} />
           <Route path="/find" element={<KakaoMap />} />
           <Route path="/bookmark" element={<Feed />} />
+          <Route path="/profile/:userId" element={<Profile />} />
 
 
         </Routes>

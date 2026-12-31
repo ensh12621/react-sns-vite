@@ -771,9 +771,58 @@ function Feed() {
                 <Typography variant="body2" color="text.secondary" noWrap sx={{ mt: 0.5 }}>
                   {feed.CONTENT}
                 </Typography>
-                <Typography variant="body2" color="blue" noWrap sx={{ mt: 0.5 }}>
-                  {feed.USERID}
-                </Typography>
+
+
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  alignItems="center"
+
+                  onClick={(e) => {
+                    e.stopPropagation();
+
+                    navigate(
+                      `/profile/${encodeURIComponent(feed.USERID)}`
+                    );
+                  }}
+
+                  sx={{
+                    my: 1,
+                    cursor: "pointer",
+                    width: "fit-content",
+
+                    "&:hover": {
+                      opacity: 0.75
+                    }
+                  }}
+                >
+
+                  <Avatar
+                    src={
+                      feed.PROFILE_IMG
+                        ? `${import.meta.env.VITE_SERVER_URL}${feed.PROFILE_IMG}`
+                        : undefined
+                    }
+                    alt={feed.USERID}
+                    sx={{
+                      width: 28,
+                      height: 28
+                    }}
+                  />
+
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      color: "primary.main",
+                      fontWeight: 500
+                    }}
+                  >
+                    {feed.USERID}
+                  </Typography>
+
+                </Stack>
+
+
                 {/* 별점 표시 추가 */}
                 {feed.RATING != null ? (
                   <StarRating
